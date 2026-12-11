@@ -1,0 +1,6 @@
+{
+  "appId": "com.example.messenger",
+  "appName": "Messenger",
+  "webDir": "public",
+  "server": { "androidScheme": "https" }
+}
