@@ -75,9 +75,12 @@ const q = {
     WHERE (m.from_id = ? AND m.to_id = ?) OR (m.from_id = ? AND m.to_id = ?)
     ORDER BY m.id DESC LIMIT 100`),
   dialogs: db.prepare(`
-    SELECT DISTINCT u.nick FROM messages m
-    JOIN users u ON u.id = CASE WHEN m.from_id = ? THEN m.to_id ELSE m.from_id END
-    WHERE m.from_id = ? OR m.to_id = ?`),
+    SELECT u.nick AS nick, m.text AS last, m.created_at AS ts, (m.from_id = ?) AS mine
+    FROM messages m JOIN users u ON u.id = CASE WHEN m.from_id = ? THEN m.to_id ELSE m.from_id END
+    WHERE m.id IN (
+      SELECT MAX(id) FROM messages WHERE from_id = ? OR to_id = ?
+      GROUP BY CASE WHEN from_id = ? THEN to_id ELSE from_id END)
+    ORDER BY m.id DESC`),
 };
 
 // ---------- хелперы ----------
@@ -167,7 +170,8 @@ app.get('/api/users/search', auth, (req, res) => {
 });
 
 app.get('/api/dialogs', auth, (req, res) => {
-  res.json(q.dialogs.all(req.user.id, req.user.id, req.user.id).map((r) => r.nick));
+  const id = req.user.id;
+  res.json(q.dialogs.all(id, id, id, id, id).map((r) => ({ nick: r.nick, last: r.last, ts: r.ts, mine: !!r.mine })));
 });
 
 app.get('/api/messages/:nick', auth, (req, res) => {
